@@ -6,16 +6,22 @@ import com.roombooking.common.NotFoundException;
 import com.roombooking.common.ValidationException;
 import com.roombooking.room.Room;
 import com.roombooking.room.RoomRepository;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,13 +41,35 @@ public class BookingService {
         this.clock = clock;
     }
 
+    /** The created booking, and whether it was replayed for a retried Idempotency-Key. */
+    public record CreateResult(BookingResponse booking, boolean replayed) {
+    }
+
     /**
      * Checks run cheapest first: time rules (400), then the room (404, inactive 400), then capacity
      * (400), then the overlap (409). The room row is locked for the rest of the transaction, so check
      * and insert are atomic per room: of N simultaneous overlapping requests exactly one succeeds.
+     *
+     * <p>Retries: with an {@code idempotencyKey}, a request whose key already created a booking returns
+     * that booking instead of creating another. The key is checked before the time rules (a retry still
+     * replays after its start time has passed) and again under the room lock (simultaneous retries queue
+     * on the lock, so only the first inserts). The UNIQUE column is the last line of defence.
      */
     @Transactional
-    public BookingResponse create(CreateBookingRequest req) {
+    public CreateResult create(CreateBookingRequest req, String idempotencyKey) {
+        String organiser = normalise(req.organiserEmail());
+        Set<String> attendees = new LinkedHashSet<>();
+        attendees.add(organiser);
+        if (req.attendees() != null) {
+            req.attendees().stream().map(BookingService::normalise).forEach(attendees::add);
+        }
+        String requestHash = idempotencyKey == null ? null : requestHash(req, organiser, attendees);
+
+        Optional<CreateResult> replay = replay(idempotencyKey, requestHash);
+        if (replay.isPresent()) {
+            return replay.get();
+        }
+
         List<FieldError> errors = new ArrayList<>(
                 BookingTimeRules.check(req.start(), req.end(), LocalDateTime.now(clock)));
         if (!errors.isEmpty()) {
@@ -52,16 +80,14 @@ public class BookingService {
         // below always sees bookings committed by the request before it (works across app instances).
         Room room = rooms.findByIdForUpdate(req.roomId())
                 .orElseThrow(() -> new NotFoundException("Room " + req.roomId() + " not found"));
+        replay = replay(idempotencyKey, requestHash);
+        if (replay.isPresent()) {
+            return replay.get();
+        }
         if (!room.isActive()) {
             throw ValidationException.of("roomId", "room '" + room.getName() + "' is not active");
         }
 
-        String organiser = normalise(req.organiserEmail());
-        Set<String> attendees = new LinkedHashSet<>();
-        attendees.add(organiser);
-        if (req.attendees() != null) {
-            req.attendees().stream().map(BookingService::normalise).forEach(attendees::add);
-        }
         if (attendees.size() > room.getCapacity()) {
             throw ValidationException.of("attendees", attendees.size() + " attendees (including the organiser) "
                     + "exceed room '" + room.getName() + "' capacity of " + room.getCapacity());
@@ -74,9 +100,34 @@ public class BookingService {
                             + " by booking " + clash.getId() + " ('" + clash.getTitle() + "')");
                 });
 
-        Booking saved = bookings.save(new Booking(room, req.title().trim(), organiser, attendees,
-                req.start(), req.end(), Instant.now(clock)));
-        return BookingResponse.from(saved);
+        Booking saved = bookings.saveAndFlush(new Booking(room, req.title().trim(), organiser, attendees,
+                req.start(), req.end(), Instant.now(clock), idempotencyKey, requestHash));
+        return new CreateResult(BookingResponse.from(saved), false);
+    }
+
+    private Optional<CreateResult> replay(String idempotencyKey, String requestHash) {
+        if (idempotencyKey == null) {
+            return Optional.empty();
+        }
+        return bookings.findByIdempotencyKey(idempotencyKey).map(existing -> {
+            if (!existing.getRequestHash().equals(requestHash)) {
+                throw new ConflictException("Idempotency-Key '" + idempotencyKey + "' was already used by booking "
+                        + existing.getId() + " with a different request");
+            }
+            return new CreateResult(BookingResponse.from(existing), true);
+        });
+    }
+
+    /** SHA-256 over the normalised request, so a retry matches even if email case or order differs. */
+    private static String requestHash(CreateBookingRequest req, String organiser, Set<String> attendees) {
+        String canonical = String.join("|", String.valueOf(req.roomId()), req.title().trim(), organiser,
+                String.join(",", new TreeSet<>(attendees)), String.valueOf(req.start()), String.valueOf(req.end()));
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is always available", e);
+        }
     }
 
     @Transactional(readOnly = true)

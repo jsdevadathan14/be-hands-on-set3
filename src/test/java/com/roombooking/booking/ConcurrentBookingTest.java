@@ -54,6 +54,17 @@ class ConcurrentBookingTest {
         assertThat(bookings.count()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("Q2-AC3 under load: 20 simultaneous retries with the same Idempotency-Key → one booking, all get it")
+    void simultaneousRetriesCreateOneBooking() throws Exception {
+        long roomId = rooms.findAll().stream().filter(r -> r.getName().equals("Phoenix")).findFirst().orElseThrow().getId();
+
+        List<Integer> statuses = fireSimultaneously(i -> request(roomId, "asha@example.com", "retry-key-1"));
+
+        assertThat(statuses).containsOnly(201);
+        assertThat(bookings.count()).isEqualTo(1);
+    }
+
     private HttpEntity<Map<String, Object>> request(long roomId, String organiser, String idempotencyKey) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

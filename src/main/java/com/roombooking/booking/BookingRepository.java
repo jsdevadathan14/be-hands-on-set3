@@ -16,6 +16,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findDetailedById(@Param("id") Long id);
 
+    @EntityGraph(attributePaths = {"room", "attendees"})
+    Optional<Booking> findByIdempotencyKey(String idempotencyKey);
+
     /**
      * Active bookings in the room that overlap [start, end). Half-open intervals: a booking ending
      * exactly at {@code start} does not overlap, so back-to-back bookings are allowed.
