@@ -28,7 +28,9 @@ class ApiDocsTest {
             "/api/rooms",
             "/api/rooms/{roomId}/bookings",
             "/api/bookings",
-            "/api/bookings/{id}");
+            "/api/bookings/{id}",
+            // Q2: Free Slots & Safe Booking
+            "/api/availability/free-slots");
 
     @Autowired
     TestRestTemplate http;
