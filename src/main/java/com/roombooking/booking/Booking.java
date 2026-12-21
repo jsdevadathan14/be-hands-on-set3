@@ -57,11 +57,20 @@ public class Booking {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Client-sent Idempotency-Key of the create request (UNIQUE), or null when none was sent. */
+    @Column(name = "idempotency_key", length = 100, unique = true)
+    private String idempotencyKey;
+
+    /** SHA-256 of the normalised create request, to spot a key reused with a different request. */
+    @Column(name = "request_hash", length = 64)
+    private String requestHash;
+
     protected Booking() {
     }
 
     public Booking(Room room, String title, String organiserEmail, Set<String> attendees,
-                   LocalDateTime startTime, LocalDateTime endTime, Instant createdAt) {
+                   LocalDateTime startTime, LocalDateTime endTime, Instant createdAt,
+                   String idempotencyKey, String requestHash) {
         this.room = room;
         this.title = title;
         this.organiserEmail = organiserEmail;
@@ -70,6 +79,8 @@ public class Booking {
         this.endTime = endTime;
         this.status = BookingStatus.ACTIVE;
         this.createdAt = createdAt;
+        this.idempotencyKey = idempotencyKey;
+        this.requestHash = requestHash;
     }
 
     public void cancel() {
@@ -110,5 +121,13 @@ public class Booking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public String getRequestHash() {
+        return requestHash;
     }
 }

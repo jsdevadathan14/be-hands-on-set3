@@ -8,9 +8,12 @@ import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -47,11 +50,19 @@ public class GlobalExceptionHandler {
         return validationFailed(errors, req);
     }
 
+    /**
+     * Method validation (constraints on @RequestParam / @RequestHeader). When a method has such
+     * constraints, Spring may also validate its @Valid @RequestBody here, so a body's errors
+     * ({@link ParameterErrors}) keep their own field names ("title"), not the parameter's ("request").
+     */
     @ExceptionHandler(HandlerMethodValidationException.class)
     ResponseEntity<ApiError> parameterValidation(HandlerMethodValidationException ex, HttpServletRequest req) {
         List<ApiError.FieldError> errors = ex.getParameterValidationResults().stream()
-                .flatMap(r -> r.getResolvableErrors().stream().map(e -> new ApiError.FieldError(
-                        r.getMethodParameter().getParameterName(), e.getDefaultMessage())))
+                .flatMap(r -> r instanceof ParameterErrors bodyErrors
+                        ? bodyErrors.getFieldErrors().stream()
+                                .map(e -> new ApiError.FieldError(e.getField(), e.getDefaultMessage()))
+                        : r.getResolvableErrors().stream().map(e -> new ApiError.FieldError(
+                                r.getMethodParameter().getParameterName(), e.getDefaultMessage())))
                 .sorted(BY_FIELD).toList();
         return validationFailed(errors, req);
     }
@@ -99,6 +110,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ResponseEntity<ApiError> conflict(ConflictException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), List.of(), req);
+    }
+
+    /** Lock wait timed out or a unique constraint (e.g. Idempotency-Key) raced: a conflict, not a 500. */
+    @ExceptionHandler({PessimisticLockingFailureException.class, DataIntegrityViolationException.class})
+    ResponseEntity<ApiError> concurrentConflict(Exception ex, HttpServletRequest req) {
+        log.info("Concurrent write conflict on {}: {}", req.getRequestURI(), ex.getMessage());
+        String message = ex instanceof PessimisticLockingFailureException
+                ? "The room is busy with another booking request; please retry"
+                : "The request conflicts with data written at the same time; please retry";
+        return build(HttpStatus.CONFLICT, message, List.of(), req);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
