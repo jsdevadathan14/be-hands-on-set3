@@ -9,7 +9,7 @@ under simultaneous use and retries.
 ## Pull requests
 | # | Question | PR link |
 |---|----------|---------|
-| 1 | Room Booking API | |
+| 1 | Room Booking API | [#1](https://github.com/jsdevadathan14/be-hands-on-set3/pull/1) |
 | 2 | Free Slots & Safe Booking | |
 
 ## API (Q1)
