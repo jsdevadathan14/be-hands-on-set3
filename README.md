@@ -9,8 +9,20 @@ under simultaneous use and retries.
 ## Pull requests
 | # | Question | PR link |
 |---|----------|---------|
-| 1 | Room Booking API | |
+| 1 | Room Booking API | [#1](https://github.com/jsdevadathan14/be-hands-on-set3/pull/1) |
 | 2 | Free Slots & Safe Booking | |
+
+## API (Q1)
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/rooms` | List rooms (seeded on startup) |
+| POST | `/api/bookings` | Create a booking: 201, or 400 / 404 / 409 |
+| GET | `/api/bookings/{id}` | Get one booking |
+| DELETE | `/api/bookings/{id}` | Cancel a booking (204); it no longer blocks the room |
+| GET | `/api/rooms/{roomId}/bookings?date=yyyy-MM-dd` | A room's active bookings for a date, in time order |
+
+Booking rules: single day, 09:00–18:00, 15-minute steps, at most 4 hours, not in the past, attendees
+(organiser included) within the room's capacity, no overlap in the same room (back-to-back is fine).
 
 ## Requirements
 - JDK 21. No local Maven needed: the Maven wrapper (`./mvnw`) downloads the pinned Maven version.

@@ -24,8 +24,11 @@ class ApiDocsTest {
 
     /** Every endpoint path the API exposes, as it appears in /v3/api-docs. */
     static final Set<String> EXPECTED_PATHS = Set.of(
-            // Q1 and Q2 add their endpoint paths here, e.g. "/api/bookings", "/api/bookings/{id}".
-    );
+            // Q1: Room Booking API
+            "/api/rooms",
+            "/api/rooms/{roomId}/bookings",
+            "/api/bookings",
+            "/api/bookings/{id}");
 
     @Autowired
     TestRestTemplate http;
