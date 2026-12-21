@@ -1,0 +1,27 @@
+# Build output
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Local harness and assignment material (not part of the submission)
+.claude/
+CLAUDE.local.md
+*.pdf
+
+# Local databases
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Secrets
+.env
+.env.*
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db

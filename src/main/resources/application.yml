@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: be-hands-on-set3
+  datasource:
+    url: jdbc:h2:mem:roombooking;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+
+app:
+  # Office time zone: booking times are wall-clock times in this zone, and "now" comes from it.
+  time-zone: Asia/Kolkata
+
+springdoc:
+  # Show only the responses each endpoint declares with @ApiResponse, not every advice handler's.
+  override-with-generic-response: false
+  swagger-ui:
+    operations-sorter: method
