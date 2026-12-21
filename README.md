@@ -10,7 +10,7 @@ under simultaneous use and retries.
 | # | Question | PR link |
 |---|----------|---------|
 | 1 | Room Booking API | [#1](https://github.com/jsdevadathan14/be-hands-on-set3/pull/1) |
-| 2 | Free Slots & Safe Booking | |
+| 2 | Free Slots & Safe Booking | [#2](https://github.com/jsdevadathan14/be-hands-on-set3/pull/2) |
 
 ## API
 | Method | Path | What it does |
