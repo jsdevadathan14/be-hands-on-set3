@@ -1,5 +1,6 @@
 package com.roombooking.availability;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -76,9 +77,9 @@ class AvailabilityApiTest {
         freeSlots(60, A, B)
                 .andExpect(jsonPath("$", hasSize(2)))
                 // 09:00–10:00: every active room is free; smallest fitting room first.
-                .andExpect(jsonPath("$[0].rooms[*].name").value(List.of("Orion", "Vega", "Lyra", "Andromeda", "Phoenix")))
+                .andExpect(jsonPath("$[0].rooms[*].name", contains("Orion", "Vega", "Lyra", "Andromeda", "Phoenix")))
                 // 11:00–18:00: Orion's booking ended at 11:00 (back-to-back is free); Vega is busy 12–13.
-                .andExpect(jsonPath("$[1].rooms[*].name").value(List.of("Orion", "Lyra", "Andromeda", "Phoenix")))
+                .andExpect(jsonPath("$[1].rooms[*].name", contains("Orion", "Lyra", "Andromeda", "Phoenix")))
                 // Draco is inactive and never suggested.
                 .andExpect(jsonPath("$[*].rooms[*].name", not(hasItem("Draco"))));
     }
