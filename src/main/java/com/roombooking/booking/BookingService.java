@@ -37,7 +37,8 @@ public class BookingService {
 
     /**
      * Checks run cheapest first: time rules (400), then the room (404, inactive 400), then capacity
-     * (400), then the overlap (409).
+     * (400), then the overlap (409). The room row is locked for the rest of the transaction, so check
+     * and insert are atomic per room: of N simultaneous overlapping requests exactly one succeeds.
      */
     @Transactional
     public BookingResponse create(CreateBookingRequest req) {
@@ -47,7 +48,9 @@ public class BookingService {
             throw new ValidationException(errors);
         }
 
-        Room room = rooms.findById(req.roomId())
+        // Row lock on the room: concurrent creates for the same room queue here, so the overlap check
+        // below always sees bookings committed by the request before it (works across app instances).
+        Room room = rooms.findByIdForUpdate(req.roomId())
                 .orElseThrow(() -> new NotFoundException("Room " + req.roomId() + " not found"));
         if (!room.isActive()) {
             throw ValidationException.of("roomId", "room '" + room.getName() + "' is not active");

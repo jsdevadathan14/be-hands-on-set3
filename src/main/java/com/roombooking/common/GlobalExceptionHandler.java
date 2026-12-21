@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -99,6 +101,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ResponseEntity<ApiError> conflict(ConflictException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), List.of(), req);
+    }
+
+    /** Lock wait timed out or a unique constraint (e.g. Idempotency-Key) raced: a conflict, not a 500. */
+    @ExceptionHandler({PessimisticLockingFailureException.class, DataIntegrityViolationException.class})
+    ResponseEntity<ApiError> concurrentConflict(Exception ex, HttpServletRequest req) {
+        log.info("Concurrent write conflict on {}: {}", req.getRequestURI(), ex.getMessage());
+        String message = ex instanceof PessimisticLockingFailureException
+                ? "The room is busy with another booking request; please retry"
+                : "The request conflicts with data written at the same time; please retry";
+        return build(HttpStatus.CONFLICT, message, List.of(), req);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

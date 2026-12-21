@@ -2,7 +2,8 @@ spring:
   application:
     name: be-hands-on-set3
   datasource:
-    url: jdbc:h2:mem:roombooking;DB_CLOSE_DELAY=-1
+    # LOCK_TIMEOUT: how long a booking waits for another request's room-row lock before giving up (ms).
+    url: jdbc:h2:mem:roombooking;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
     username: sa
     password: ""
   jpa:
