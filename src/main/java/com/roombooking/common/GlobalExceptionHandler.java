@@ -13,6 +13,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -49,11 +50,19 @@ public class GlobalExceptionHandler {
         return validationFailed(errors, req);
     }
 
+    /**
+     * Method validation (constraints on @RequestParam / @RequestHeader). When a method has such
+     * constraints, Spring may also validate its @Valid @RequestBody here, so a body's errors
+     * ({@link ParameterErrors}) keep their own field names ("title"), not the parameter's ("request").
+     */
     @ExceptionHandler(HandlerMethodValidationException.class)
     ResponseEntity<ApiError> parameterValidation(HandlerMethodValidationException ex, HttpServletRequest req) {
         List<ApiError.FieldError> errors = ex.getParameterValidationResults().stream()
-                .flatMap(r -> r.getResolvableErrors().stream().map(e -> new ApiError.FieldError(
-                        r.getMethodParameter().getParameterName(), e.getDefaultMessage())))
+                .flatMap(r -> r instanceof ParameterErrors bodyErrors
+                        ? bodyErrors.getFieldErrors().stream()
+                                .map(e -> new ApiError.FieldError(e.getField(), e.getDefaultMessage()))
+                        : r.getResolvableErrors().stream().map(e -> new ApiError.FieldError(
+                                r.getMethodParameter().getParameterName(), e.getDefaultMessage())))
                 .sorted(BY_FIELD).toList();
         return validationFailed(errors, req);
     }
